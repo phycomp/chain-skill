@@ -38,6 +38,28 @@ Usage scenario → Strict logic → Doc compliance → Code compliance
 The loop is closed only when stage 6 writes the correction back and re-runs the
 audit. Reporting a problem without writing it back is an open loop.
 
+### 唯一閉環方向契約（2026-11-30）
+
+「唯一閉環」指**唯一一條治理主鏈**，不是「每條相鄰邊都要雙向引用」。本契約終止
+「多分支更新鏈」與「全雙向」兩種誤讀：
+
+| 角色 | 節點／方向 | 契约 |
+|---|---|---|
+| 唯一治理主鏈 | `skill-gvnor → rev-skill Gate 0–6 → chain-skill 六階段` | 唯一可寫入規則的路徑；`chain-skill ↔ rev-skill` 因共享 loop 而真雙向 |
+| 生命週期 C/D 入口 | `skill-crud`（Create／Delete 全文；R/U 已 hook 出去） | C/D 由本技能持有；R/U 一律回 `skill-gvnor` 路由，不得另起更新分支 |
+| 開發編排入口 | `dev-skill → skill-family／chain-skill／self-developed.list` | orchestrator，只 hook；不重述六階段規則；child 不反向另開入口 |
+| 進化路由入口 | `evolv-router → evolv-skill／darwin-skill／chain-skill` | goal→hook 單向；child 被直接 description 命中時仍須回到本 router 宣告歸屬 |
+
+- **單向 hook 是刻意設計，不是缺陷**：parent／router 不重複 child 規則，只做
+  goal→hook；child 未在 SKILL.md 反向點名 parent 不構成斷鏈。避免 drift 的唯一
+  方法是「規則只寫一次、其餘只引用」。
+- **稽核判定**：`audit-skill-chain` 逐邊矩陣要標註方向（真雙向／單向／無引用／
+  不適用），**不得以「每邊都雙向」做通過條件**；只有在共享 loop（`chain-skill
+  ↔ rev-skill`）才要求真雙向。跨技能引用以字面行號為證據，語意引用但無字面名
+  保守記「否」並於報告揭露。
+- **唯一性檢查**：任何新增技能若宣稱治理／更新／進化「單一入口」，必須先與本表
+  比對；重複持有 R/U／Gate／六階段全文即視為分支，須收斂為 hook。
+
 ## 1. Inventory
 
 List the skills under review and capture for each:
@@ -65,11 +87,12 @@ Example inventory (self-developed skills):
 | `toolkit-viz` | 蒸餾成果展示平台；本機 Streamlit 規則 SSOT 持有者 (2026-11-25 整合舊副本為單一來源) | 「蒸餾成果展示」「toolkit viz」「@toolkit-viz <topic>」→ Streamlit／靜態 HTML／Markdown 三輸出 + dashboard/search/upload/timeline；SSOT A–E 為唯一規則來源，他技能只引用不複製 | `quantum-website`（sync_topics.py／deploy by goal）；`chain-skill` + `rev-skill` (規則異動審查); `viz-router` (僅明確要求 mindmap 時) |
 | `repo-pull` | clone/update repo | git clone/pull, install script | none |
 | `rev-skill` | review/audit a skill, check rule logic | security alias → `audit-skill`; rename; top-to-bottom Logic Consistency Check | `audit-skill` (security gate) |
-| `skill-crud` | 技能生命週期單一入口（C/R/U/D 合併全文；2026-11-25） | 合併 skill-creator 草稿/eval、writing-skills TDD 寫作、writing-plans 任務切分；補 R/U/D 治理閘門 | `audit-skill` + `rev-skill` (R/U Gate 0–5); `chain-skill` (D 去重／索引同步); `task-changelog` (異動日誌) |
+| `skill-crud` | 技能生命週期單一入口（C/R/U/D；R/U 已 hook `skill-gvnor`，2026-11-26） | Create／Delete 規則全文；Review／Update 改 goal→hook，消除與 `rev-skill`／`audit-skill` 的全文 drift | `skill-gvnor` (R/U 路由＋evidence bundle); `audit-skill` (安全證據); `rev-skill` (Gate 0–6); `chain-skill` (D 去重／索引同步); `task-changelog` (異動日誌) |
+| `skill-gvnor` | 技能治理家族 parent / 單一入口（audit／inspect／revised／CRUD 四能力；2026-11-27） | goal→hook 到 `writing-skills`／`writing-plans`／`audit-skill`／`inspec-skill`／`rev-skill`／`chain-skill`／`skill-crud`／`using-superpowers`；統一七欄位 evidence bundle；不重複 child 規則全文 | `audit-skill` (安全證據); `rev-skill` (Gate 0–6); `skill-crud` (R/U 已 hook 本技能); `chain-skill` (去重／索引同步); `task-changelog` (異動日誌) |
 | `dev-skill` | 技能開發編排 SOP：一次建立新技能＋parent-child 鏈＋治理同步 (2026-11-26) | D0–D6 編排：拆解→命名→建 parent→建鏈→allow-list／交叉索引同步→changelog→核對；orchestrator，不重述既有技能規則 | `skill-family`（建 parent）；`chain-skill`（建鏈／六階段）；`skill-timer` allow-list（SSOT）；`task-changelog`（異動日誌）；本機 develop 不 hook `audit-skill` |
 | `refactor-skill` | review/refactor skill collection into modular hierarchy | parent-child chain, non-redundant modules, lower-level hooks | `chain-skill` (analysis); `audit-skill` (gate before publish) |
 | `publish-to-github` | publish to GitHub | git init, create repo, push, release | `audit-skill` (before publish) |
-| `push-router` | push/git family parent / single entry (2026-11-24) | goal→hook to push-*/\*-push/git-* children; darwin E0-E3 evolution | `push-repo`, `quantum-website`, `push-env-profile`, `git-commit-and-push`, `git-push`, `ljg-push`, `publish-to-github`, `repo-pull`, `paperclip-deploy-push` (by goal); `skill-family` (cross-family parent) |
+| `push-router` | push/git family parent / single entry (2026-11-24) | goal→hook to push-*/\*-push/git-* children；進化 hook `darwin-skill` | `push-repo`, `quantum-website`, `push-env-profile`, `git-commit-and-push`, `ljg-push`, `publish-to-github`, `repo-pull`, `paperclip-deploy-push` (by goal); `skill-family` (cross-family parent)；`git-push` 已封存 |
 | `quant-algo-auto` | DEPRECATED → quant-risk-bt + quant-channel (+ yt-vid)（已封存） | was strategy/backtest/risk/content; split-integrated 2026-11-24 | none |
 | `quant-channel` | quant/finance channel topic planning | content pillars, 12-week content plan, SEO titles, KPIs | `quant-router` (parent); `yt-vid` (general video); `quant-risk-bt` (strategy accuracy) |
 | `quant-router` | quant/investment family parent / single entry (2026-11-24) | goal→hook route to quant children; darwin E0-E3 evolution | `quant-channel`, `quant-risk-bt`, `quant-viz`, `stock-analysis`, `stock-market`, `crypto-report`, `dcf-valuation`, `financial-modeling`, `investment-memo` (by goal); `skill-family` (cross-family parent); `quant-algo-auto` (deprecated, not hooked) |
@@ -266,3 +289,6 @@ When converting a skill into Traditional Chinese (繁體中文):
 - Logic check: 2026-11-25 (歸屬句修正) — 依稽核 `~/skill-reports/audit-skill-chain-vs-chain-skill.md` #6 發現，修正 `viz-router` 的 doc/code compliance 歸屬矛盾：`viz-router` 自述 route-only、不自行產出／驗證 SVG；改為「`rev-skill` 管 Logic L6 文件↔實作一致、hook `viz-router` → child 驗證」。同步 Example chains 標註、need-based predicate、loop closure 與 Notes。其餘 hook 規則未變；未新增 audit-skill-chain ↔ chain-skill hook（待裁決）。Gate 0 explicit consent（使用者「是改 chain-skill 的歸屬句」）；Gate 1 pre `chain-skill-attribution-pre.sha256`；Gate 2 RED 8/9；Gate 3 GREEN。
 Logic check: 2026-11-26 (rev-skill / quantum-website 規則搬移) — 現行引用同步指向 `quantum-website`；僅引用同步，規則語意不變。Gate 0 explicit consent；Gate 1 `chain-skill-qw-move-pre.sha256`；Gate 2 RED `tests/test_quantum_website_rule_move.py`；Gate 3 GREEN；Gate 5 drift 僅預期檔。
 Logic check: 2026-11-26 (dev-skill 沉澱) — 依使用者指令把上輪 `skill-family llm-router` + `chain-skill quantum-llm, em-llm` 流程沉澱為 `dev-skill` orchestrator（D0–D6：拆解→命名→建 parent→建鏈→allow-list／交叉索引同步→治理→changelog→核對）；`dev-skill` 只 hook 本 skill／`skill-family`／`skill-timer`／`task-changelog`，不重述六階段規則。allow-list SSOT 先補 `dev-skill`，再同步本表 inventory；本機 develop 不 hook `audit-skill` 一致。
+Logic check: 2026-11-27 (skill-gvnor 索引同步) — allow-list SSOT 先補 `skill-gvnor`，再同步本表 inventory 兩列：`skill-crud` 的 R/U 改為 hook `skill-gvnor`（移除與 `rev-skill`／`audit-skill` 的全文重複）；新增 `skill-gvnor` 一列（audit／inspect／revised／CRUD goal→hook + 七欄位 evidence bundle）。依裁決別名指向未改（`inspect-skill`→`chain-skill`／`inspec-skill` 現行），僅文件化。Gate 0 explicit consent（使用者「繼續」＋上輪授權）；Gate 1 `chain-skill-gvnor-index-pre.sha256`（LOW SAFE，verdict APPROVE）；Gate 2 RED `tests/test_index_sync.py` 7 項（6 失敗、1 通過）；Gate 3 GREEN；Gate 5 drift verify。
+
+Logic check: 2026-11-30 (唯一閉環方向契約) — 依稽核 `~/skill-reports/audit-skill-chain-governance-20261130.md` #2（16 邊僅 1 真雙向）與 #6（`skill-crud` 名實不符）裁決：於 Core invariant 後新增「唯一閉環方向契約」，把唯一閉環明確定義為唯一治理主鏈 `skill-gvnor → rev-skill Gate 0–6 → chain-skill`；宣告單向 hook 為刻意設計而非缺陷；稽核不得以「每邊雙向」做通過條件；定位四技能的入口角色。未改其子技能、allow-list 或既有規則全文，不新增分支。Gate 0 explicit consent（使用者「先改契約定義」）；Gate 1 `chain-skill-unique-loop-contract-pre.sha256`（LOW SAFE，verdict APPROVE）；Gate 2 RED `tests/test_unique_loop_contract.py` 6/6 失敗；Gate 3 GREEN；Gate 5 drift verify。
